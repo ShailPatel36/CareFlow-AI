@@ -1,0 +1,82 @@
+@import "tailwindcss";
+
+/* Class-based dark mode, toggled by next-themes on <html class="dark"> */
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --surface-2: #f0f3f5;
+  --fg: #0f1c24;
+  --muted: #5b6b76;
+  --border: #dfe5ea;
+  --primary: #0e6e66;
+  --primary-fg: #ffffff;
+  --primary-soft: #e3f3f1;
+  --accent: #a4520a;
+  --success: #17803d;
+  --warning: #a4520a;
+  --danger: #b42318;
+  --ring: #0e6e66;
+}
+
+.dark {
+  --bg: #0a1216;
+  --surface: #101b21;
+  --surface-2: #15232a;
+  --fg: #e5eef2;
+  --muted: #93a6b1;
+  --border: #22333b;
+  --primary: #3cc9b8;
+  --primary-fg: #04201d;
+  --primary-soft: #11302d;
+  --accent: #f0a454;
+  --success: #4ade80;
+  --warning: #f0a454;
+  --danger: #f87171;
+  --ring: #3cc9b8;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-fg: var(--primary-fg);
+  --color-primary-soft: var(--primary-soft);
+  --color-accent: var(--accent);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-ring: var(--ring);
+  /* System fonts with explicit Gujarati / Devanagari fallbacks; no network font fetch. */
+  --font-sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Gujarati",
+    "Noto Sans Devanagari", "Nirmala UI", sans-serif;
+}
+
+html {
+  /* Slightly larger base size for older readers; all spacing scales with rem. */
+  font-size: 106.25%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
