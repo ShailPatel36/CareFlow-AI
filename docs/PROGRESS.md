@@ -1,6 +1,6 @@
 # CareFlow AI: Progress
 
-Last updated: **2026-12-17**, end of the Phase 2 session.
+Last updated: **2026-12-17**, end of the Phase 2 session and GitHub sync.
 
 Legend: ✅ implemented **and** covered by passing automated tests · 🟡 implemented, verified manually only · ⬜ not started
 
