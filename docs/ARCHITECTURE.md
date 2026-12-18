@@ -38,8 +38,8 @@ The single most important design decision:
 │   intake → supervisor_plan → [clarify ⏸] → specialist checks (fan-out)│
 │   → verify (LLM verifier + rules engine) → [approval ⏸] → execute     │
 │   → notify → respond                                                  │
-│  providers/ LLM abstraction: mock | anthropic | openai | gemini |     │
-│             ollama | groq                                             │
+│  providers/ LLM abstraction: mock (default) | gemini                  │
+│             (more vendors plug in behind the same LLMProvider)        │
 │  observability/ structlog + OpenTelemetry/LangSmith (redacted)        │
 └───────────────┬───────────────────────────────────────────────────────┘
                 │ asyncpg
@@ -66,7 +66,9 @@ The single most important design decision:
 
 ---
 
-## 3. Agent workflow design *(planned: Phases 2–4)*
+## 3. Agent workflow design *(Phase 2 built: supervisor + attendance, transportation, meals; approval execution and agents 5–8 planned)*
+
+> As built in Phase 2 (`backend/app/orchestration/graph.py`): `intake → plan → [ask_clarification → await_clarification ⏸ → plan] → schedule ⇄ run_task (Send waves) → present → await_approval ⏸`, with `handoff` and `respond` terminals. `schedule` dispatches every task whose dependencies succeeded as one parallel wave and marks dependents of failed tasks `skipped`. `present` computes the plan hash, stores a pending `approval_requests` row and the plan card. The verifier and execution nodes below arrive in Phases 3–4.
 
 ### 3.1 Agents
 
@@ -172,7 +174,7 @@ PostgreSQL 16. UUID primary keys (`gen_random_uuid()`), `timestamptz` everywhere
 | --- | --- | --- |
 | `users` | id, email, full_name, password_hash, role (`admin` · `family` · `coordinator` · `caregiver` · `transport_staff`), preferred_language (`en`·`gu`·`hi`), is_active, last_login_at | `email` unique (case-insensitive via `lower(email)` unique index) |
 | `residents` | id, first_name, last_name, date_of_birth, preferred_language, service_area, mobility_notes, is_active | Synthetic only |
-| `resident_family_links` | id, resident_id → residents, user_id → users, relationship, is_primary_contact, can_approve_changes | unique (resident_id, user_id) |
+| `resident_family_links` | id, resident_id → residents, user_id → users, relationship_label (user → resident, e.g. "daughter"), resident_relationship (resident → user, e.g. "father"), is_primary_contact, can_approve_changes | unique (resident_id, user_id); `resident_relationship` lets "my father" resolve to exactly one resident |
 | `caregivers` | id, user_id → users (nullable), full_name, languages text[], skills text[], service_areas text[], is_active | GIN index on languages, skills |
 
 ### 4.2 Care operations
@@ -236,7 +238,7 @@ LangGraph's own checkpoint tables (`checkpoints`, `checkpoint_blobs`, `checkpoin
 
 ## 6. Streaming and observability
 
-- **SSE** (`GET /api/v1/workflows/{id}/events`): reads `workflow_events` and pushes new rows; supports reconnect with `Last-Event-ID`. **Why SSE over WebSockets:** traffic is server→client only, SSE works through proxies, auto-reconnects, and is trivial in both FastAPI and the browser.
+- **SSE** (`GET /api/v1/workflows/{id}/events`): polls `workflow_events` (0.35 s) and pushes new rows; supports reconnect with `Last-Event-ID`. The runner appends a `stream_end` event after every run segment (finish or interrupt); the stream closes once that is delivered and the workflow is in a resting status, and the client closes its `EventSource` on it. **Why SSE over WebSockets:** traffic is server→client only, SSE works through proxies, auto-reconnects, and is trivial in both FastAPI and the browser.
 - **Logs:** structlog JSON with `request_id`, `user_id`, `workflow_id`.
 - **Traces (Phase 6):** OpenTelemetry spans per node/agent/tool; optional LangSmith. Token/cost metrics are stored per `agent_executions` row; `NULL` means unknown.
 
@@ -256,3 +258,8 @@ LangGraph's own checkpoint tables (`checkpoints`, `checkpoint_blobs`, `checkpoin
 | 8 | Workflow runs as background asyncio task in API process | Celery/arq worker | Simplest thing that works; checkpointing makes a later move to a worker mechanical. Documented limitation. |
 | 9 | Pydantic for every boundary (API, tool args, agent output, state) | dicts | Invalid LLM output is caught at the boundary and retried, not propagated |
 | 10 | Next.js App Router + shadcn/ui + React Flow + Recharts | Streamlit | Requirement: original SaaS-grade UI with a live graph |
+| 11 | Gemini (`google-genai`, `gemini-3.8-flash`) as the first real provider; automatic function calling disabled | Anthropic/OpenAI first; SDK auto-calling | Owner's choice; has a free tier. Disabling auto-calling keeps tool execution in our registry, where allow-lists, validation and authorization live |
+| 12 | Graph state is plain JSON (TypedDict); live dependencies injected via LangGraph `context` | Pydantic models / objects in state | Checkpoints stay portable and safely serializable; DB pools and clients never enter a checkpoint |
+| 13 | Safety screen + safety messages are deterministic code/templates | Let the LLM classify and phrase emergencies | An emergency answer must be right every time and must not depend on a model call succeeding |
+| 14 | Specialist actions are accepted only from `prepare_*` tool results and only for the plan's resident/date | Trust the model's summary | Prevents a model from slipping in changes for another person or day |
+| 15 | `python -m app.serve` (Selector event loop) for local dev on Windows | Plain `uvicorn` | psycopg async (checkpointer) can't run on the Proactor loop uvicorn uses on Windows |

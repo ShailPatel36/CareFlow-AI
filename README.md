@@ -7,15 +7,15 @@ Families ask for a change in plain language ("Dad won't come to day care tomorro
 
 ## Status
 
-**Phase 1 (Foundation) is complete and tested.** The multi-agent system starts in Phase 2. See [docs/PROGRESS.md](docs/PROGRESS.md) for exactly what works today, test results and known limitations.
+**Phases 1–2 are complete and tested (93 backend tests).** Ask the assistant in English, Gujarati or Hindi; the supervisor plans, specialist agents check real records in parallel, and you get an exact list of proposed changes. Approving and executing them is Phase 3. See [docs/PROGRESS.md](docs/PROGRESS.md) for what works, test results and known limitations.
 
 | Works today | Coming next |
 | --- | --- |
-| FastAPI backend, full PostgreSQL schema (28 tables) with Alembic | LangGraph supervisor + attendance/transport/meal agents (Phase 2) |
-| Login/logout/profile, JWT in HttpOnly cookie, role-based access | Human approval, rules engine, idempotent execution (Phase 3) |
-| Resident list, profile and schedule APIs scoped per role, with audited denials | Caregiver, activities, notification and verifier agents (Phase 4) |
-| Deterministic synthetic seed data (12 residents, 20 users, 2 weeks of schedules) | Chat, orchestration studio, approval center (Phase 5) |
-| Next.js app shell, login, residents, profile settings, light/dark mode | Observability, CI hardening (Phase 6) |
+| LangGraph supervisor + attendance, transportation and meal agents; parallel waves; Postgres checkpoints; clarification; restart-safe | Human approval, rules engine, idempotent execution, partial-failure reconciliation (Phase 3) |
+| Tool registry with per-agent allow-lists, validation and per-call authorization; agents can only *prepare* changes | Caregiver, activities, notification and verifier agents (Phase 4) |
+| Safety screen (emergency → 911, clinical → coordinator) before any model call | Orchestration studio, approval center, dashboards (Phase 5) |
+| Free deterministic mock model (default) and a Gemini adapter (`LLM_PROVIDER=gemini`) | Observability, CI hardening (Phase 6) |
+| Chat with live agent activity over SSE; login, RBAC, residents, settings, light/dark | |
 
 ## Architecture in one picture
 
@@ -56,8 +56,8 @@ python -m venv .venv && .venv/Scripts/activate  # source .venv/bin/activate on m
 pip install -e ".[dev]"
 alembic upgrade head
 python -m app.database.seed
-uvicorn app.main:app --reload --port 8000
-pytest                                          # 44 tests, needs the db container
+python -m app.serve                             # API on http://127.0.0.1:8000
+pytest                                          # 93 tests, needs the db container
 
 cd ../frontend
 npm install
@@ -68,11 +68,11 @@ Host port **5434** is used for Postgres so it doesn't clash with a locally insta
 
 ## Environment variables
 
-See [.env.example](.env.example). Nothing secret is committed; the default LLM provider is a free, deterministic `mock` so the project runs without paid API keys.
+See [.env.example](.env.example). Nothing secret is committed. The default LLM provider is a free, deterministic `mock` (outputs labelled *simulated*), so the project runs without any API key. To use a real model, set `LLM_PROVIDER=gemini` and `GOOGLE_API_KEY` (Gemini's free tier covers the default `gemini-3.8-flash`; synthetic request data is then sent to Google).
 
 ## Tech stack
 
-Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · TanStack Query · FastAPI · Pydantic v2 · SQLAlchemy 2.1 (async) · Alembic · PostgreSQL 16 · LangGraph (Phase 2) · Docker Compose · GitHub Actions
+Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · TanStack Query · FastAPI · Pydantic v2 · SQLAlchemy 2.1 (async) · Alembic · PostgreSQL 16 · LangGraph · Google Gemini (`google-genai`) · Server-Sent Events · Docker Compose · GitHub Actions
 
 ## Documentation
 

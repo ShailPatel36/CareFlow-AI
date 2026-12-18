@@ -21,9 +21,9 @@ Source: *CareFlow AI – Complete Project Plan* (FR-01 … FR-15, scenarios 1–
 | structlog | Structured JSON logs | 1 |
 | pytest, pytest-asyncio, httpx | Tests, async test client | 1 |
 | ruff, mypy | Lint, type check | 1 |
-| langgraph, langgraph-checkpoint-postgres, langchain-core | Orchestration, durable checkpoints | 2 |
+| langgraph, langgraph-checkpoint-postgres, psycopg[binary], psycopg-pool | Orchestration, durable Postgres checkpoints | 2 |
 | sse-starlette | SSE responses | 2 |
-| langchain-anthropic / -openai / -google-genai / -ollama / -groq | Optional real providers (extras, not installed by default) | 2 |
+| google-genai | Gemini provider (only called when `LLM_PROVIDER=gemini`) | 2 |
 | tenacity | Retry with exponential backoff | 3 |
 | opentelemetry-sdk, opentelemetry-instrumentation-fastapi, langsmith | Tracing | 6 |
 | slowapi | Rate limiting | 6 |
@@ -99,7 +99,9 @@ PostgreSQL 16 (Docker image `postgres:16-alpine`, with `btree_gist` + `pgcrypto`
 - Seed is idempotent (run twice → same counts).
 - `next build` succeeds; lint passes.
 
-### Phase 2: Core multi-agent vertical slice (absence scenario)
+### Phase 2: Core multi-agent vertical slice (absence scenario) ✅ complete (2026-12-17)
+
+Built with Gemini (`google-genai`) as the real provider adapter, per the owner's choice; Anthropic/OpenAI/Groq/Ollama adapters are not planned unless requested. Details and test results: [PROGRESS.md](PROGRESS.md).
 
 - Provider abstraction (`LLMProvider` protocol) + `MockProvider` + one real provider adapter (Anthropic/OpenAI), selectable per agent.
 - Versioned prompts in `prompt_versions`, seeded from `backend/app/prompts/*.md`.

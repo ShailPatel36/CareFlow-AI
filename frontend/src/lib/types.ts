@@ -86,6 +86,75 @@ export interface ResidentSchedule {
   }[];
 }
 
+export interface Conversation {
+  id: string;
+  title: string;
+  language: Language;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PlanAction {
+  action_id: string;
+  task_id: string;
+  agent: string;
+  kind: "attendance.mark_absent" | "transport.cancel_booking" | "meal.cancel_reservation";
+  service_date: string;
+  label: string;
+  details: Record<string, string>;
+}
+
+export type MessagePayload =
+  | {
+      type: "plan";
+      workflow_id: string;
+      plan_version: number;
+      plan_hash: string;
+      resident_name: string;
+      service_date: string;
+      actions: PlanAction[];
+      incomplete_agents: string[];
+      simulated: boolean;
+    }
+  | { type: "clarification"; question: string }
+  | { type: "handoff"; category: "emergency" | "clinical" | "other"; emergency: boolean };
+
+export interface ChatMessage {
+  id: string;
+  role: "user" | "assistant" | "system";
+  content: string;
+  content_type: "text" | "card";
+  payload: MessagePayload | null;
+  workflow_id: string | null;
+  created_at: string;
+}
+
+export interface PostMessageResult {
+  message: ChatMessage;
+  workflow_id: string;
+  resumed: boolean;
+}
+
+export type WorkflowStatus =
+  | "planning"
+  | "awaiting_clarification"
+  | "awaiting_approval"
+  | "executing"
+  | "completed"
+  | "partially_completed"
+  | "failed"
+  | "rejected"
+  | "escalated"
+  | "needs_review";
+
+/** One Server-Sent Event from /workflows/{id}/events (payload fields vary by type). */
+export interface WorkflowEvent {
+  id: number;
+  type: string;
+  created_at: string;
+  [key: string]: unknown;
+}
+
 export const LANGUAGE_LABELS: Record<Language, string> = {
   en: "English",
   gu: "ગુજરાતી (Gujarati)",

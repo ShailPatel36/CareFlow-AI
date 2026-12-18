@@ -4,7 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -36,7 +36,15 @@ class Settings(BaseSettings):
     # Local-demo default for synthetic seed accounts only; override via SEED_USER_PASSWORD.
     seed_user_password: str = "CareFlowDemo!2026"  # noqa: S105
 
-    llm_provider: str = "mock"
+    # Default provider for agents whose config says "default": "mock" (free, deterministic,
+    # labelled simulated) or "gemini" (real calls; needs GOOGLE_API_KEY).
+    llm_provider: Literal["mock", "gemini"] = "mock"
+    google_api_key: SecretStr | None = None
+    gemini_model: str = "gemini-3.8-flash"
+    llm_timeout_seconds: float = 45.0
+    llm_max_attempts: int = 3  # bounded retries for provider errors / invalid structured output
+    max_workflow_iterations: int = 4  # max clarification rounds before escalating to a human
+    tool_timeout_seconds: float = 10.0
 
     @field_validator("cors_origins", mode="before")
     @classmethod

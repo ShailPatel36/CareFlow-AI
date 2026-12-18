@@ -53,6 +53,7 @@ from app.models import (
     TransportVehicle,
     User,
 )
+from app.prompts.registry import seed_prompts
 from app.security.passwords import hash_password
 
 NS = uuid.UUID("6f1b6b0e-1c1e-4f4e-9a59-ca4ef10a0001")
@@ -253,23 +254,28 @@ RESIDENTS = [
     ),
 ]
 
-# family user key -> (display name, language, [(resident key, relationship, primary)])
-FAMILIES: dict[str, tuple[str, Language, list[tuple[str, str, bool]]]] = {
+# family user key -> (display name, language,
+#   [(resident key, user is resident's ..., resident is user's ..., primary contact)])
+FAMILIES: dict[str, tuple[str, Language, list[tuple[str, str, str, bool]]]] = {
     "family.nisha": (
         "Nisha Mehta",
         Language.EN,
-        [("r01", "daughter", True), ("r02", "daughter", True)],
+        [("r01", "daughter", "father", True), ("r02", "daughter", "mother", True)],
     ),
-    "family.kiran": ("Kiran Trivedi", Language.GU, [("r03", "son", True)]),
-    "family.anjali": ("Anjali Joshi", Language.HI, [("r04", "daughter", True)]),
-    "family.vikram": ("Vikram Verma", Language.HI, [("r05", "son", True)]),
-    "family.hetal": ("Hetal Pandya", Language.GU, [("r06", "daughter-in-law", True)]),
-    "family.sarah": ("Sarah Thomas", Language.EN, [("r07", "daughter", True)]),
-    "family.jay": ("Jay Desai", Language.EN, [("r08", "grandson", True)]),
+    "family.kiran": ("Kiran Trivedi", Language.GU, [("r03", "son", "father", True)]),
+    "family.anjali": ("Anjali Joshi", Language.HI, [("r04", "daughter", "mother", True)]),
+    "family.vikram": ("Vikram Verma", Language.HI, [("r05", "son", "father", True)]),
+    "family.hetal": (
+        "Hetal Pandya",
+        Language.GU,
+        [("r06", "daughter-in-law", "mother-in-law", True)],
+    ),
+    "family.sarah": ("Sarah Thomas", Language.EN, [("r07", "daughter", "father", True)]),
+    "family.jay": ("Jay Desai", Language.EN, [("r08", "grandson", "grandmother", True)]),
     "family.rupal": (
         "Rupal Shah",
         Language.GU,
-        [("r09", "daughter", True), ("r01", "niece", False)],
+        [("r09", "daughter", "father", True), ("r01", "niece", "uncle", False)],
     ),
 }
 
@@ -516,13 +522,28 @@ async def seed(session: AsyncSession, today: date | None = None) -> dict[str, in
                 "resident_id": sid("resident", rk),
                 "user_id": sid("user", fk),
                 "relationship_label": rel,
+                "resident_relationship": resident_rel,
                 "is_primary_contact": primary,
                 "can_approve_changes": primary,
             }
             for fk, (_, _, links) in FAMILIES.items()
-            for rk, rel, primary in links
+            for rk, rel, resident_rel, primary in links
         ],
     )
+    # Backfill rows created before resident_relationship existed (no-op once filled).
+    backfilled = 0
+    for fk, (_, _, links) in FAMILIES.items():
+        for rk, _, resident_rel, _ in links:
+            res = await session.execute(
+                update(ResidentFamilyLink)
+                .where(
+                    ResidentFamilyLink.id == sid("link", fk, rk),
+                    ResidentFamilyLink.resident_relationship.is_distinct_from(resident_rel),
+                )
+                .values(resident_relationship=resident_rel)
+            )
+            backfilled += int(getattr(res, "rowcount", 0) or 0)
+    counts["family_link_relationships"] = backfilled
     counts["meal_preferences"] = await _upsert(
         session,
         ResidentMealPreference,
@@ -780,15 +801,17 @@ async def seed(session: AsyncSession, today: date | None = None) -> dict[str, in
             {
                 "id": sid("agentcfg", a),
                 "agent": a,
-                "provider": "mock",
-                "model": "mock-deterministic",
+                # "default" = follow LLM_PROVIDER and that provider's default model.
+                "provider": "default",
+                "model": "default",
                 "temperature": 0,
-                "max_tokens": 1024,
+                "max_tokens": 2048,
                 "enabled": True,
             }
             for a in AGENTS
         ],
     )
+    counts["prompt_versions"] = await seed_prompts(session)
 
     # ---- derived counters: recompute from source rows (idempotent, self-healing)
     booked = (

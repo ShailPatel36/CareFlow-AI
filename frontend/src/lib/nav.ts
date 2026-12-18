@@ -1,4 +1,4 @@
-import {
+﻿import {
   Activity,
   BarChart3,
   Bot,
@@ -21,7 +21,7 @@ export interface NavItem {
 
 export const NAV: NavItem[] = [
   { href: "/", label: "Overview", icon: LayoutDashboard },
-  { href: "/assistant", label: "AI assistant", icon: Bot, phase: 2 },
+  { href: "/assistant", label: "AI assistant", icon: Bot },
   { href: "/studio", label: "Orchestration studio", icon: Activity, phase: 5 },
   { href: "/approvals", label: "Approval center", icon: CheckSquare, phase: 3 },
   { href: "/residents", label: "Residents", icon: Users },

@@ -64,7 +64,9 @@ class ResidentFamilyLink(UUIDPk, Timestamps, Base):
     user_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), index=True
     )
-    relationship_label: Mapped[str] = mapped_column(String(50))
+    relationship_label: Mapped[str] = mapped_column(String(50))  # what the user is to the resident
+    # What the resident is to the user ("father", "mother", ...): lets "my father" resolve safely.
+    resident_relationship: Mapped[str | None] = mapped_column(String(50))
     is_primary_contact: Mapped[bool] = mapped_column(Boolean, default=False)
     can_approve_changes: Mapped[bool] = mapped_column(Boolean, default=True)
 

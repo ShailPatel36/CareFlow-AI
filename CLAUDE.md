@@ -16,9 +16,10 @@ Key docs: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (design + schema + ADRs),
 2. **Never claim success that didn't happen.** User-facing outcomes are rendered from recorded execution results, never from the plan.
 3. **Authorize every request server-side.** Resident-scoped reads/writes go through `security.policies.can_access_resident`. Unlinked residents return 404 and the denial is audited.
 4. **Synthetic data only.** No real names/addresses/phones, no hardcoded secrets. Seed data lives in `backend/app/database/seed.py`.
-5. **No paid API calls by default.** `LLM_PROVIDER=mock` is the default and the only provider used in tests/CI. Mock outputs are labeled simulated.
+5. **No paid API calls by default.** `LLM_PROVIDER=mock` is the default and the only provider used in tests/CI. Mock outputs are labeled simulated. The real provider is Gemini (`LLM_PROVIDER=gemini` + `GOOGLE_API_KEY`); never call it from tests.
 6. **Do not mark features complete without tests.** PROGRESS.md lists only tested features as done.
-7. **No deploys, real notifications, paid API usage, git push, or commits without the user's explicit go-ahead.**
+7. **No deploys, real notifications, paid API usage or git push without the user's explicit go-ahead.** Committing on `main` at the end of each tested phase is approved.
+8. **Agents propose through `prepare_*` tools only.** Graph state stays plain JSON; live objects go in `WorkflowDeps` (LangGraph `context`). Safety/handoff texts are templates in `app/agents/i18n.py`, never model output.
 
 ## Layout
 
@@ -33,7 +34,12 @@ backend/app/
   database/       engine/session, seed
   observability/  structlog config, request-id middleware
   core/           settings, errors, time helpers
-  agents/ orchestration/ tools/ state/ memory/ prompts/ providers/ rules/   (Phase 2+)
+  agents/         supervisor, specialist loop, llm call wrapper, safety screen, i18n, mock behaviours
+  orchestration/  LangGraph graph, runner (background runs + checkpointer), store, deps
+  tools/          tool registry (allow-lists, validation, re-authorization) + care tools
+  providers/      LLMProvider protocol, mock, gemini, factory + cost estimates
+  prompts/        versioned agent prompts (*.md) + loader
+  rules/ memory/  (Phase 3+)
 backend/migrations/   Alembic
 backend/tests/        unit/ + integration/
 frontend/             Next.js App Router (src/app, src/components, src/lib)
@@ -53,7 +59,7 @@ docker compose up -d db                          # Postgres 16 on localhost:5434
 python -m venv .venv && pip install -e ".[dev]"
 alembic upgrade head
 python -m app.database.seed                      # idempotent synthetic data
-uvicorn app.main:app --reload --port 8000        # http://localhost:8000/docs
+python -m app.serve [--reload]                   # http://127.0.0.1:8000/docs (not plain uvicorn on Windows: psycopg needs a Selector loop)
 pytest                                           # unit + integration (needs db)
 ruff check . && ruff format --check . && mypy app
 

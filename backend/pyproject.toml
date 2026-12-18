@@ -17,6 +17,12 @@ dependencies = [
   "argon2-cffi>=23.1",
   "structlog>=24.4",
   "tzdata>=2024.1",  # IANA zones for zoneinfo on Windows / slim images
+  "langgraph>=1.3,<2",
+  "langgraph-checkpoint-postgres>=3.3,<4",
+  "psycopg[binary]>=3.2",  # used by the LangGraph Postgres checkpointer
+  "psycopg-pool>=3.2",
+  "sse-starlette>=3.0",
+  "google-genai>=3.0,<4",  # Gemini provider (only called when LLM_PROVIDER=gemini)
 ]
 
 [project.optional-dependencies]
@@ -34,6 +40,9 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 include = ["app*"]
+
+[tool.setuptools.package-data]
+"app.prompts" = ["*.md"]
 
 [tool.ruff]
 line-length = 100
